@@ -5,6 +5,7 @@ import {
   DEFAULT_BRIDAL_BROCHURE,
   DEFAULT_PHOTO_ADJUSTMENTS,
 } from '../data/bridalBrochure';
+import { compressImageFile } from '../utils/storageUtils';
 import {
   BookOpen,
   Sparkles,
@@ -187,21 +188,33 @@ export default function BrochureForm({
     }));
   };
 
-  // Custom Image Upload Handler
-  const handleImageUpload = (slotKey, e) => {
+  // Custom Image Upload Handler (auto-compressed so saves & backups stay fast on iPhone)
+  const handleImageUpload = async (slotKey, e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
+    try {
+      const compressed = await compressImageFile(file, 1600, 0.88);
       setBrochureDoc((prev) => ({
         ...prev,
         images: {
           ...(prev.images || DEFAULT_BRIDAL_BROCHURE.images),
-          [slotKey]: ev.target.result,
+          [slotKey]: compressed,
         },
       }));
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      console.error('Brochure image upload fallback:', err);
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        setBrochureDoc((prev) => ({
+          ...prev,
+          images: {
+            ...(prev.images || DEFAULT_BRIDAL_BROCHURE.images),
+            [slotKey]: ev.target.result,
+          },
+        }));
+      };
+      reader.readAsDataURL(file);
+    }
     e.target.value = '';
   };
 

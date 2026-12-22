@@ -37,7 +37,7 @@ export default function LoginScreen({ onLogin, onDirectRestoreBackup, onInstallA
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-stone-950 via-stone-900 to-stone-950 flex flex-col justify-between items-center p-4 sm:p-6 text-stone-100 select-none">
+    <div className="min-h-screen safe-area-screen bg-gradient-to-br from-stone-950 via-stone-900 to-stone-950 flex flex-col justify-between items-center px-4 sm:px-6 text-stone-100 select-none">
       {/* Top Brand Watermark */}
       <div className="w-full max-w-md pt-4 sm:pt-8 flex flex-col items-center text-center">
         <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-stone-800/80 border border-stone-700/80 flex items-center justify-center p-3 shadow-2xl shadow-black/40 backdrop-blur-md mb-3">
@@ -159,7 +159,7 @@ export default function LoginScreen({ onLogin, onDirectRestoreBackup, onInstallA
             <span>Subir Backup (.json) e Ingresar</span>
             <input
               type="file"
-              accept=".json,application/json"
+              accept=".json,application/json,text/plain"
               onChange={handleBackupFile}
               className="hidden"
             />

@@ -58,7 +58,7 @@ export default function LoginBackupPromptModal({ isOpen, onClose, onImportBackup
           <input
             ref={fileInputRef}
             type="file"
-            accept=".json,application/json"
+            accept=".json,application/json,text/plain"
             onChange={handleFileChange}
             className="hidden"
           />

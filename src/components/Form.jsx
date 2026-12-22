@@ -42,6 +42,7 @@ import {
   UserPlus
 } from 'lucide-react';
 import { isNumberDuplicated } from '../utils/numberingUtils';
+import { compressImageFile } from '../utils/storageUtils';
 import BrochureForm from './BrochureForm';
 
 export default function Form({ 
@@ -241,14 +242,21 @@ export default function Form({
     }));
   };
 
-  const handleCustomImageUpload = (e) => {
+  const handleCustomImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        updateCurrentDoc('customBgUrl', event.target?.result);
-      };
-      reader.readAsDataURL(file);
+      try {
+        const compressed = await compressImageFile(file, 1500, 0.86);
+        updateCurrentDoc('customBgUrl', compressed);
+      } catch (err) {
+        console.error('Image compression fallback:', err);
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          updateCurrentDoc('customBgUrl', event.target?.result);
+        };
+        reader.readAsDataURL(file);
+      }
+      e.target.value = '';
     }
   };
 

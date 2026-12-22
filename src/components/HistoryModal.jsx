@@ -286,7 +286,7 @@ export default function HistoryModal({
             <input
               ref={fileInputRef}
               type="file"
-              accept=".json,application/json"
+              accept=".json,application/json,text/plain"
               onChange={handleFileChange}
               className="hidden"
             />

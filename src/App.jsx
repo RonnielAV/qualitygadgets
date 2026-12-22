@@ -38,6 +38,7 @@ import {
 } from './utils/numberingUtils';
 import { DEFAULT_MASTER_CLASS } from './data/templates';
 import { DEFAULT_BRIDAL_BROCHURE, DEFAULT_PHOTO_ADJUSTMENTS } from './data/bridalBrochure';
+import { loadLargeData, saveLargeData, removeLargeData } from './utils/storageUtils';
 import { Eye, Edit3, CheckCircle, AlertCircle, Sparkles, Check, Share2 } from 'lucide-react';
 
 const STORAGE_AUTOSAVE_KEY = 'eliotte_mua_autosave_state_v3';
@@ -143,59 +144,79 @@ export default function App() {
   const [brochureDoc, setBrochureDoc] = useState(DEFAULT_BRIDAL_BROCHURE);
   const [isLoadedFromStorage, setIsLoadedFromStorage] = useState(false);
 
-  // 1. Initial Load from localStorage
+  // 1. Initial Load from IndexedDB (with automatic localStorage migration)
   useEffect(() => {
-    try {
-      const savedAuto = localStorage.getItem(STORAGE_AUTOSAVE_KEY);
-      if (savedAuto) {
-        const parsed = JSON.parse(savedAuto);
-        if (parsed.docType) setDocType(parsed.docType);
-        if (parsed.quoteDoc) {
-          const loadedQuote = parsed.quoteDoc;
-          if (loadedQuote.subtitle && loadedQuote.subtitle.toLowerCase().trim() === 'quinceañera') {
-            loadedQuote.subtitle = '';
+    let isMounted = true;
+    (async () => {
+      try {
+        const savedAuto = await loadLargeData(STORAGE_AUTOSAVE_KEY);
+        if (isMounted && savedAuto && typeof savedAuto === 'object') {
+          if (savedAuto.docType) setDocType(savedAuto.docType);
+          if (savedAuto.quoteDoc) {
+            const loadedQuote = { ...savedAuto.quoteDoc };
+            if (loadedQuote.subtitle && loadedQuote.subtitle.toLowerCase().trim() === 'quinceañera') {
+              loadedQuote.subtitle = '';
+            }
+            setQuoteDoc(loadedQuote);
           }
-          setQuoteDoc(loadedQuote);
+          if (savedAuto.invoiceDoc) setInvoiceDoc(savedAuto.invoiceDoc);
+          if (savedAuto.masterClassDoc) setMasterClassDoc(savedAuto.masterClassDoc);
+          if (savedAuto.brochureDoc) {
+            setBrochureDoc({
+              ...DEFAULT_BRIDAL_BROCHURE,
+              ...savedAuto.brochureDoc,
+              images: {
+                ...DEFAULT_BRIDAL_BROCHURE.images,
+                ...(savedAuto.brochureDoc.images || {}),
+              },
+              photoAdjustments: {
+                ...DEFAULT_PHOTO_ADJUSTMENTS,
+                ...(savedAuto.brochureDoc.photoAdjustments || {}),
+              },
+            });
+          }
+          if (savedAuto.activeMasterClassPage) setActiveMasterClassPage(savedAuto.activeMasterClassPage);
+          if (savedAuto.activeBrochurePage) setActiveBrochurePage(savedAuto.activeBrochurePage);
         }
-        if (parsed.invoiceDoc) setInvoiceDoc(parsed.invoiceDoc);
-        if (parsed.masterClassDoc) setMasterClassDoc(parsed.masterClassDoc);
-        if (parsed.brochureDoc) setBrochureDoc(parsed.brochureDoc);
-        if (parsed.activeMasterClassPage) setActiveMasterClassPage(parsed.activeMasterClassPage);
-        if (parsed.activeBrochurePage) setActiveBrochurePage(parsed.activeBrochurePage);
-      }
 
-      const savedHist = localStorage.getItem(STORAGE_HISTORY_KEY);
-      if (savedHist) {
-        setHistory(JSON.parse(savedHist));
+        const savedHist = await loadLargeData(STORAGE_HISTORY_KEY);
+        if (isMounted && Array.isArray(savedHist)) {
+          setHistory(savedHist);
+        }
+      } catch (e) {
+        console.error('Failed to load persisted state', e);
+      } finally {
+        if (isMounted) setIsLoadedFromStorage(true);
       }
-    } catch (e) {
-      console.error('Failed to load from localStorage', e);
-    } finally {
-      setIsLoadedFromStorage(true);
-    }
+    })();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
-  // 2. Real-time Auto-save to localStorage on every change
+  // 2. Real-time Auto-save to IndexedDB + safe localStorage mirror on every change
   useEffect(() => {
     if (!isLoadedFromStorage) return;
 
     const timeout = setTimeout(() => {
-      try {
-        const payload = {
-          docType,
-          quoteDoc,
-          invoiceDoc,
-          masterClassDoc,
-          brochureDoc,
-          activeMasterClassPage,
-          activeBrochurePage,
-          updatedAt: new Date().toISOString()
-        };
-        localStorage.setItem(STORAGE_AUTOSAVE_KEY, JSON.stringify(payload));
-        setLastAutoSavedTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-      } catch (err) {
-        console.error('Auto-save error', err);
-      }
+      const payload = {
+        docType,
+        quoteDoc,
+        invoiceDoc,
+        masterClassDoc,
+        brochureDoc,
+        activeMasterClassPage,
+        activeBrochurePage,
+        updatedAt: new Date().toISOString()
+      };
+      saveLargeData(STORAGE_AUTOSAVE_KEY, payload)
+        .then(() => {
+          setLastAutoSavedTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+        })
+        .catch((err) => {
+          console.error('Auto-save error', err);
+        });
     }, 400);
 
     return () => clearTimeout(timeout);
@@ -414,56 +435,103 @@ export default function App() {
   const handleImportBackup = (file) => {
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onerror = () => {
+      showToast('No se pudo leer el archivo seleccionado. Intenta nuevamente.');
+    };
+    reader.onload = async (event) => {
+      let parsed;
       try {
-        const content = event.target?.result;
-        const parsed = JSON.parse(content);
-
-        // Validation
+        const raw = typeof event.target?.result === 'string' ? event.target.result : '';
+        const cleaned = raw.replace(/^\uFEFF/, '').trim();
+        if (!cleaned) {
+          throw new Error('Archivo vacío');
+        }
+        parsed = JSON.parse(cleaned);
         if (!parsed || typeof parsed !== 'object') {
           throw new Error('Archivo JSON no válido');
         }
+      } catch (parseErr) {
+        console.error('JSON parse error on backup import:', parseErr);
+        showToast('El archivo seleccionado no es un backup .json válido de Eliotte MUA.');
+        return;
+      }
 
-        if (parsed.counters) {
-          saveStoredCounters(parsed.counters);
+      try {
+        // Support both standard backup wrapper and raw history array backups
+        const normalized = Array.isArray(parsed) ? { history: parsed } : parsed;
+
+        const hasRecognizedFields =
+          Boolean(normalized.currentDocs) ||
+          Array.isArray(normalized.history) ||
+          Array.isArray(normalized.clients) ||
+          Array.isArray(normalized.users) ||
+          Boolean(normalized.counters) ||
+          Boolean(normalized.quoteDoc) ||
+          Boolean(normalized.invoiceDoc);
+
+        if (!hasRecognizedFields) {
+          showToast('Este JSON no contiene datos de Eliotte MUA.');
+          return;
         }
 
-        if (Array.isArray(parsed.users) && parsed.users.length > 0) {
-          setUsers(parsed.users);
-          saveStoredUsers(parsed.users);
+        if (normalized.counters) {
+          saveStoredCounters(normalized.counters);
         }
 
-        if (Array.isArray(parsed.clients) && parsed.clients.length > 0) {
-          setClients(parsed.clients);
-          saveStoredClients(parsed.clients);
+        if (Array.isArray(normalized.users) && normalized.users.length > 0) {
+          setUsers(normalized.users);
+          saveStoredUsers(normalized.users);
         }
 
-        if (Array.isArray(parsed.history)) {
-          setHistory(parsed.history);
-          localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(parsed.history));
+        if (Array.isArray(normalized.clients) && normalized.clients.length > 0) {
+          setClients(normalized.clients);
+          saveStoredClients(normalized.clients);
         }
 
-        if (parsed.currentDocs) {
-          if (parsed.currentDocs.quoteDoc) setQuoteDoc(parsed.currentDocs.quoteDoc);
-          if (parsed.currentDocs.invoiceDoc) setInvoiceDoc(parsed.currentDocs.invoiceDoc);
-          if (parsed.currentDocs.masterClassDoc) setMasterClassDoc(parsed.currentDocs.masterClassDoc);
-          if (parsed.currentDocs.brochureDoc) setBrochureDoc(parsed.currentDocs.brochureDoc);
-          if (parsed.currentDocs.docType) setDocType(parsed.currentDocs.docType);
-          if (parsed.currentDocs.activeMasterClassPage) setActiveMasterClassPage(parsed.currentDocs.activeMasterClassPage);
-          if (parsed.currentDocs.activeBrochurePage) setActiveBrochurePage(parsed.currentDocs.activeBrochurePage);
+        let restoredHistCount = 0;
+        if (Array.isArray(normalized.history)) {
+          restoredHistCount = normalized.history.length;
+          setHistory(normalized.history);
+          await saveLargeData(STORAGE_HISTORY_KEY, normalized.history).catch((e) => {
+            console.warn('History persistence warning during restore:', e);
+          });
         }
 
-        showToast(`¡Copia de seguridad restaurada con éxito! (${parsed.history?.length || 0} docs en historial)`);
+        const docs = normalized.currentDocs || normalized;
+        if (docs) {
+          if (docs.quoteDoc) setQuoteDoc(docs.quoteDoc);
+          if (docs.invoiceDoc) setInvoiceDoc(docs.invoiceDoc);
+          if (docs.masterClassDoc) setMasterClassDoc(docs.masterClassDoc);
+          if (docs.brochureDoc) {
+            setBrochureDoc({
+              ...DEFAULT_BRIDAL_BROCHURE,
+              ...docs.brochureDoc,
+              images: {
+                ...DEFAULT_BRIDAL_BROCHURE.images,
+                ...(docs.brochureDoc.images || {}),
+              },
+              photoAdjustments: {
+                ...DEFAULT_PHOTO_ADJUSTMENTS,
+                ...(docs.brochureDoc.photoAdjustments || {}),
+              },
+            });
+          }
+          if (docs.docType) setDocType(docs.docType);
+          if (docs.activeMasterClassPage) setActiveMasterClassPage(docs.activeMasterClassPage);
+          if (docs.activeBrochurePage) setActiveBrochurePage(docs.activeBrochurePage);
+        }
+
+        showToast(`¡Copia de seguridad restaurada con éxito! (${restoredHistCount} docs en historial)`);
       } catch (err) {
-        console.error('Error importing backup JSON', err);
-        showToast('Error al importar archivo: Formato JSON no compatible');
+        console.error('Error applying backup data', err);
+        showToast('Error al restaurar datos: ' + (err?.message || 'intenta de nuevo'));
       }
     };
-    reader.readAsText(file);
+    reader.readAsText(file, 'UTF-8');
   };
 
-  // Manual snapshot save to History
-  const handleSaveToHistory = () => {
+  // Manual snapshot save to History (uses IndexedDB high-capacity storage)
+  const handleSaveToHistory = async () => {
     let docData;
     let label;
     if (docType === 'quote') {
@@ -489,11 +557,11 @@ export default function App() {
     const updated = [newEntry, ...history];
     setHistory(updated);
     try {
-      localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(updated));
+      await saveLargeData(STORAGE_HISTORY_KEY, updated);
       showToast(`¡${label} guardada en el historial con éxito!`);
     } catch (e) {
-      console.error(e);
-      showToast('Error al guardar en historial');
+      console.error('Error saving history:', e);
+      showToast('Error al guardar en historial: ' + (e?.message || 'espacio lleno'));
     }
   };
 
@@ -506,7 +574,18 @@ export default function App() {
       setInvoiceDoc(item.data);
     } else if (item.type === 'brochure') {
       setDocType('brochure');
-      setBrochureDoc(item.data);
+      setBrochureDoc({
+        ...DEFAULT_BRIDAL_BROCHURE,
+        ...(item.data || {}),
+        images: {
+          ...DEFAULT_BRIDAL_BROCHURE.images,
+          ...(item.data?.images || {}),
+        },
+        photoAdjustments: {
+          ...DEFAULT_PHOTO_ADJUSTMENTS,
+          ...(item.data?.photoAdjustments || {}),
+        },
+      });
     } else {
       setDocType('masterclass');
       setMasterClassDoc(item.data);
@@ -517,17 +596,13 @@ export default function App() {
   const handleDeleteHistoryItem = (id) => {
     const updated = history.filter(item => item.id !== id);
     setHistory(updated);
-    try {
-      localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(updated));
-    } catch (e) {
-      console.error(e);
-    }
+    saveLargeData(STORAGE_HISTORY_KEY, updated).catch((e) => console.error(e));
   };
 
   const handleClearHistory = () => {
     if (window.confirm('¿Estás segura de que deseas vaciar todo el historial guardado?')) {
       setHistory([]);
-      localStorage.removeItem(STORAGE_HISTORY_KEY);
+      removeLargeData(STORAGE_HISTORY_KEY);
       showToast('Historial vaciado');
     }
   };
@@ -758,9 +833,9 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-stone-100 flex flex-col font-sans pb-16 lg:pb-0">
+    <div className="min-h-screen bg-stone-100 flex flex-col font-sans pb-24 lg:pb-0">
       {/* Top Navbar */}
-      <div className="no-print">
+      <div className="no-print sticky top-0 z-40">
         <Navbar
           docType={docType}
           onDownloadPdf={handleDownloadPdf}
@@ -809,7 +884,7 @@ export default function App() {
       )}
 
       {/* Mobile Switcher (Form vs Preview) */}
-      <div className="lg:hidden no-print bg-white border-b border-stone-200 px-3 py-1.5 flex space-x-2 justify-center sticky top-14 z-30 shadow-2xs">
+      <div className="lg:hidden no-print bg-white border-b border-stone-200 px-3 py-2 flex space-x-2 justify-center shadow-2xs">
         <button
           type="button"
           onClick={() => setMobileView('form')}
@@ -915,7 +990,7 @@ export default function App() {
       </div>
 
       {/* Floating Bottom Bar for Mobile Devices (< 1024px) */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 bg-stone-900/95 backdrop-blur-md border-t border-stone-800 p-2 z-40 flex items-center justify-around shadow-2xl no-print">
+      <div className="lg:hidden fixed bottom-0 inset-x-0 bg-stone-900/95 backdrop-blur-md border-t border-stone-800 pt-2 px-2 safe-area-bottom-bar z-40 flex items-center justify-around shadow-2xl no-print">
         <button
           type="button"
           onClick={() => setMobileView('form')}
