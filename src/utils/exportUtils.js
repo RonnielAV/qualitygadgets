@@ -181,9 +181,111 @@ export async function downloadMultiPagePdf(elements, filename = 'Eliotte-MUA-Doc
 }
 
 /**
+ * Downloads multiple DOM elements stacked seamlessly into ONE continuous vertical scroll PDF
+ * (matching high-fashion digital bridal brochure PDFs)
+ */
+export async function downloadContinuousScrollPdf(elements, filename = 'Eliotte-MUA-Brochure-Continuo', onProgress) {
+  const validElements = (elements || []).filter(Boolean);
+  if (validElements.length === 0) return false;
+
+  try {
+    const pageWidthMm = 210;
+    const pageHeightMm = 297;
+    const totalHeightMm = pageHeightMm * validElements.length;
+
+    const pdf = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: [pageWidthMm, totalHeightMm],
+      compress: true
+    });
+
+    for (let i = 0; i < validElements.length; i++) {
+      const el = validElements[i];
+      if (onProgress) {
+        onProgress(i + 1, validElements.length);
+      }
+
+      const targetWidth = el.offsetWidth || 750;
+      const targetHeight = el.offsetHeight || 1060;
+
+      const options = {
+        quality: 0.96,
+        pixelRatio: 2.2,
+        backgroundColor: '#d6d5d0',
+        cacheBust: true,
+        skipFonts: false,
+        width: targetWidth,
+        height: targetHeight,
+        style: {
+          transform: 'none',
+          transformOrigin: 'top left',
+          margin: '0',
+        }
+      };
+
+      const imgData = await toJpeg(el, options);
+      pdf.addImage(imgData, 'JPEG', 0, i * pageHeightMm, pageWidthMm, pageHeightMm, undefined, 'FAST');
+    }
+
+    pdf.save(`${filename}.pdf`);
+    return true;
+  } catch (err) {
+    console.error('Error generating continuous scroll PDF:', err);
+    throw err;
+  }
+}
+
+/**
  * Copies a nice text summary for WhatsApp / SMS
  */
 export function generateWhatsAppMessage(doc, docType = 'quote') {
+  if (docType === 'brochure') {
+    let msg = `✨ *${doc.brandName || 'ELIOTTE MUA'} · ${doc.collectionYear || 'BRIDAL COLLECTION 2027/2028'}* ✨\n`;
+    msg += `_${doc.heroTagline || 'THE ART OF BRIDAL MAKEUP'}_\n\n`;
+
+    (doc.collections || []).forEach((col) => {
+      msg += `🤍 *${col.title}*\n`;
+      if (col.subtitle) msg += `_${col.subtitle}_\n`;
+      (col.items || []).forEach((item) => {
+        msg += `• ${item}\n`;
+      });
+      (col.prices || []).forEach((pr) => {
+        msg += `💵 *${pr.label}* ${pr.value}\n`;
+      });
+      if (col.footnote) msg += `📌 _${col.footnote}_\n`;
+      msg += `\n`;
+    });
+
+    if (doc.individualRates?.length) {
+      msg += `💄 *${doc.individualRatesTitle || 'TARIFAS INDIVIDUALES'}*\n`;
+      doc.individualRates.forEach((r) => {
+        msg += `• ${r.label}: *${r.price}*\n`;
+      });
+      msg += `\n`;
+    }
+
+    if (doc.travelRates?.length) {
+      msg += `✈️ *${doc.travelRatesTitle || 'VIÁTICOS POR DESTINO'}*\n`;
+      doc.travelRates.forEach((tr) => {
+        msg += `• ${tr.destination}: *${tr.price}*\n`;
+      });
+      if (doc.travelRatesNote) msg += `_${doc.travelRatesNote}_\n`;
+      msg += `\n`;
+    }
+
+    if (doc.conditions?.length) {
+      msg += `📋 *${doc.conditionsTitle || 'CONDICIONES'}*\n`;
+      doc.conditions.forEach((c) => {
+        msg += `- ${c}\n`;
+      });
+      msg += `\n`;
+    }
+
+    msg += `📲 WhatsApp: ${doc.contactPhone || '(849) 220-9464'} | IG: ${doc.contactInstagram || '@ELIOTTEMUA'}`;
+    return msg;
+  }
+
   if (docType === 'masterclass') {
     let msg = `🎓 *PROPUESTA COMERCIAL - MASTER CLASS BY ELIOTTE MUA* 🎓\n`;
     if (doc.clientName) msg += `📍 *Institución/Cliente:* ${doc.clientName}\n\n`;

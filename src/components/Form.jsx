@@ -42,6 +42,7 @@ import {
   UserPlus
 } from 'lucide-react';
 import { isNumberDuplicated } from '../utils/numberingUtils';
+import BrochureForm from './BrochureForm';
 
 export default function Form({ 
   docType, 
@@ -54,6 +55,14 @@ export default function Form({
   setMasterClassDoc,
   activeMasterClassPage,
   setActiveMasterClassPage,
+  brochureDoc,
+  setBrochureDoc,
+  activeBrochurePage,
+  setActiveBrochurePage,
+  editBrochurePhotos,
+  setEditBrochurePhotos,
+  onUpdateBrochurePhotoAdjustment,
+  onResetBrochurePhotoAdjustment,
   history = [],
   clients = [],
   onSaveClients,
@@ -71,6 +80,7 @@ export default function Form({
   const isQuote = docType === 'quote';
   const isInvoice = docType === 'invoice';
   const isMasterClass = docType === 'masterclass';
+  const isBrochure = docType === 'brochure';
 
   const updateCurrentDoc = (field, value) => {
     if (isQuote) {
@@ -344,48 +354,74 @@ export default function Form({
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-stone-200 overflow-hidden flex flex-col h-full">
-      {/* ================= TOP SELECTOR: Cotización vs Factura vs Master Class ================= */}
-      <div className="bg-stone-900 p-2 sm:p-2.5 flex space-x-1.5 sm:space-x-2">
+      {/* ================= TOP SELECTOR: Cotización vs Factura vs Master Class vs Brochure ================= */}
+      <div className="bg-stone-900 p-2 sm:p-2.5 grid grid-cols-4 gap-1 sm:gap-1.5">
         <button
           type="button"
           onClick={() => setDocType('quote')}
-          className={`flex-1 py-2 px-2 rounded-xl flex items-center justify-center space-x-1.5 text-xs font-semibold transition-all ${
+          className={`py-2 px-1.5 rounded-xl flex items-center justify-center space-x-1 text-[11px] sm:text-xs font-semibold transition-all ${
             isQuote
               ? 'bg-stone-100 text-stone-900 shadow-sm font-bold'
               : 'text-stone-400 hover:text-white hover:bg-stone-800'
           }`}
         >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span className="truncate">Cotizaciones</span>
+          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Cotización</span>
         </button>
 
         <button
           type="button"
           onClick={() => setDocType('invoice')}
-          className={`flex-1 py-2 px-2 rounded-xl flex items-center justify-center space-x-1.5 text-xs font-semibold transition-all ${
+          className={`py-2 px-1.5 rounded-xl flex items-center justify-center space-x-1 text-[11px] sm:text-xs font-semibold transition-all ${
             isInvoice
               ? 'bg-stone-100 text-stone-900 shadow-sm font-bold'
               : 'text-stone-400 hover:text-white hover:bg-stone-800'
           }`}
         >
-          <Receipt className="w-3.5 h-3.5" />
+          <Receipt className="w-3.5 h-3.5 shrink-0" />
           <span className="truncate">Facturas</span>
         </button>
 
         <button
           type="button"
           onClick={() => setDocType('masterclass')}
-          className={`flex-1 py-2 px-2 rounded-xl flex items-center justify-center space-x-1.5 text-xs font-semibold transition-all ${
+          className={`py-2 px-1.5 rounded-xl flex items-center justify-center space-x-1 text-[11px] sm:text-xs font-semibold transition-all ${
             isMasterClass
               ? 'bg-stone-100 text-stone-900 shadow-sm font-bold'
               : 'text-stone-400 hover:text-white hover:bg-stone-800'
           }`}
         >
-          <GraduationCap className="w-4 h-4 text-stone-700" />
+          <GraduationCap className="w-3.5 h-3.5 shrink-0" />
           <span className="truncate">Master Class</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setDocType('brochure')}
+          className={`py-2 px-1.5 rounded-xl flex items-center justify-center space-x-1 text-[11px] sm:text-xs font-semibold transition-all ${
+            isBrochure
+              ? 'bg-stone-100 text-stone-900 shadow-sm font-bold'
+              : 'text-stone-400 hover:text-white hover:bg-stone-800'
+          }`}
+        >
+          <BookOpen className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Brochure</span>
         </button>
       </div>
 
+      {isBrochure ? (
+        <BrochureForm
+          brochureDoc={brochureDoc}
+          setBrochureDoc={setBrochureDoc}
+          activeBrochurePage={activeBrochurePage}
+          setActiveBrochurePage={setActiveBrochurePage}
+          editPhotosMode={editBrochurePhotos}
+          setEditPhotosMode={setEditBrochurePhotos}
+          onUpdatePhotoAdjustment={onUpdateBrochurePhotoAdjustment}
+          onResetPhotoAdjustment={onResetBrochurePhotoAdjustment}
+        />
+      ) : (
+      <>
       {/* ================= MASTER CLASS VIEW SWITCHER & SUB-TABS ================= */}
       {isMasterClass ? (
         <div className="border-b border-stone-200 bg-stone-50 p-2.5 space-y-2">
@@ -2082,6 +2118,8 @@ export default function Form({
         )}
 
       </div>
+      </>
+      )}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
   Receipt, 
   Sparkles, 
   GraduationCap, 
+  BookOpen,
   Search, 
   Download, 
   Upload, 
@@ -119,6 +120,15 @@ export default function HistoryModal({
               >
                 Master Class
               </button>
+              <button
+                type="button"
+                onClick={() => setFilterType('brochure')}
+                className={`flex-1 sm:flex-initial px-2.5 py-1 rounded font-medium transition-all ${
+                  filterType === 'brochure' ? 'bg-white shadow text-stone-900 font-bold' : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                Brochure
+              </button>
             </div>
 
             {/* Search Box */}
@@ -150,6 +160,7 @@ export default function HistoryModal({
               const isQuote = item.type === 'quote';
               const isInvoice = item.type === 'invoice';
               const isMasterClass = item.type === 'masterclass';
+              const isBrochure = item.type === 'brochure';
 
               let title = '';
               let badgeColor = '';
@@ -157,7 +168,12 @@ export default function HistoryModal({
               let totalText = '';
               let docNum = '';
 
-              if (isMasterClass) {
+              if (isBrochure) {
+                title = `${item.data.brandName || 'Eliotte MUA'} • ${item.data.collectionYear || 'Bridal Brochure'}`;
+                badgeColor = 'bg-stone-200 text-stone-800';
+                badgeText = 'Brochure Novias';
+                totalText = `${item.data.collections?.length || 3} colecciones`;
+              } else if (isMasterClass) {
                 title = `Master Class • ${item.data.clientName || 'Propuesta'}`;
                 badgeColor = 'bg-stone-200 text-stone-800';
                 badgeText = 'Master Class';
@@ -185,7 +201,7 @@ export default function HistoryModal({
                 >
                   <div className="flex items-start space-x-3">
                     <div className="p-2 rounded-lg shrink-0 mt-0.5 bg-stone-200 text-stone-700">
-                      {isMasterClass ? <GraduationCap className="w-4 h-4" /> : (isQuote ? <Sparkles className="w-4 h-4" /> : <Receipt className="w-4 h-4" />)}
+                      {isBrochure ? <BookOpen className="w-4 h-4" /> : (isMasterClass ? <GraduationCap className="w-4 h-4" /> : (isQuote ? <Sparkles className="w-4 h-4" /> : <Receipt className="w-4 h-4" />))}
                     </div>
 
                     <div>

@@ -4,6 +4,7 @@ import Form from './components/Form';
 import PreviewQuote from './components/PreviewQuote';
 import PreviewInvoice from './components/PreviewInvoice';
 import PreviewMasterClass from './components/PreviewMasterClass';
+import PreviewBridalBrochure from './components/PreviewBridalBrochure';
 import DocumentCanvasViewer from './components/DocumentCanvasViewer';
 import HistoryModal from './components/HistoryModal';
 import LoginScreen from './components/LoginScreen';
@@ -24,6 +25,7 @@ import {
 import { 
   downloadElementAsPdf, 
   downloadMultiPagePdf,
+  downloadContinuousScrollPdf,
   downloadElementAsImage, 
   generateWhatsAppMessage 
 } from './utils/exportUtils';
@@ -35,6 +37,7 @@ import {
   STORAGE_COUNTERS_KEY 
 } from './utils/numberingUtils';
 import { DEFAULT_MASTER_CLASS } from './data/templates';
+import { DEFAULT_BRIDAL_BROCHURE, DEFAULT_PHOTO_ADJUSTMENTS } from './data/bridalBrochure';
 import { Eye, Edit3, CheckCircle, AlertCircle, Sparkles, Check, Share2 } from 'lucide-react';
 
 const STORAGE_AUTOSAVE_KEY = 'eliotte_mua_autosave_state_v3';
@@ -69,9 +72,11 @@ export default function App() {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [isInstallable, setIsInstallable] = useState(false);
 
-  const [docType, setDocType] = useState('quote'); // 'quote' | 'invoice' | 'masterclass'
+  const [docType, setDocType] = useState('quote'); // 'quote' | 'invoice' | 'masterclass' | 'brochure'
   const [mobileView, setMobileView] = useState('form'); // 'form' | 'preview'
   const [activeMasterClassPage, setActiveMasterClassPage] = useState('proposal'); // 'cover' | 'page1' | 'page2' | 'page3' | 'proposal'
+  const [activeBrochurePage, setActiveBrochurePage] = useState('all'); // 'all' | 'p1' | 'p2' | 'p3' | 'p4'
+  const [editBrochurePhotos, setEditBrochurePhotos] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [copiedFeedback, setCopiedFeedback] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
@@ -82,6 +87,7 @@ export default function App() {
   const quoteRef = useRef(null);
   const invoiceRef = useRef(null);
   const masterClassRef = useRef(null);
+  const brochureRef = useRef(null);
 
   // Default initial states using the clean official photos matching Canva
   const initialQuote = {
@@ -134,6 +140,7 @@ export default function App() {
   const [quoteDoc, setQuoteDoc] = useState(initialQuote);
   const [invoiceDoc, setInvoiceDoc] = useState(initialInvoice);
   const [masterClassDoc, setMasterClassDoc] = useState(DEFAULT_MASTER_CLASS);
+  const [brochureDoc, setBrochureDoc] = useState(DEFAULT_BRIDAL_BROCHURE);
   const [isLoadedFromStorage, setIsLoadedFromStorage] = useState(false);
 
   // 1. Initial Load from localStorage
@@ -152,7 +159,9 @@ export default function App() {
         }
         if (parsed.invoiceDoc) setInvoiceDoc(parsed.invoiceDoc);
         if (parsed.masterClassDoc) setMasterClassDoc(parsed.masterClassDoc);
+        if (parsed.brochureDoc) setBrochureDoc(parsed.brochureDoc);
         if (parsed.activeMasterClassPage) setActiveMasterClassPage(parsed.activeMasterClassPage);
+        if (parsed.activeBrochurePage) setActiveBrochurePage(parsed.activeBrochurePage);
       }
 
       const savedHist = localStorage.getItem(STORAGE_HISTORY_KEY);
@@ -177,7 +186,9 @@ export default function App() {
           quoteDoc,
           invoiceDoc,
           masterClassDoc,
+          brochureDoc,
           activeMasterClassPage,
+          activeBrochurePage,
           updatedAt: new Date().toISOString()
         };
         localStorage.setItem(STORAGE_AUTOSAVE_KEY, JSON.stringify(payload));
@@ -188,7 +199,7 @@ export default function App() {
     }, 400);
 
     return () => clearTimeout(timeout);
-  }, [docType, quoteDoc, invoiceDoc, masterClassDoc, activeMasterClassPage, isLoadedFromStorage]);
+  }, [docType, quoteDoc, invoiceDoc, masterClassDoc, brochureDoc, activeMasterClassPage, activeBrochurePage, isLoadedFromStorage]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -350,6 +361,9 @@ export default function App() {
         discount: 0,
       }));
       showToast(`¡Nueva Factura iniciada con N°: ${nextNum}!`);
+    } else if (docType === 'brochure') {
+      setBrochureDoc(DEFAULT_BRIDAL_BROCHURE);
+      showToast('Bridal Brochure restablecido a los valores oficiales 2027/2028');
     } else {
       setMasterClassDoc(DEFAULT_MASTER_CLASS);
       showToast('Propuesta de Master Class reiniciada');
@@ -371,7 +385,9 @@ export default function App() {
           quoteDoc,
           invoiceDoc,
           masterClassDoc,
+          brochureDoc,
           activeMasterClassPage,
+          activeBrochurePage,
         },
         history: history,
       };
@@ -431,8 +447,10 @@ export default function App() {
           if (parsed.currentDocs.quoteDoc) setQuoteDoc(parsed.currentDocs.quoteDoc);
           if (parsed.currentDocs.invoiceDoc) setInvoiceDoc(parsed.currentDocs.invoiceDoc);
           if (parsed.currentDocs.masterClassDoc) setMasterClassDoc(parsed.currentDocs.masterClassDoc);
+          if (parsed.currentDocs.brochureDoc) setBrochureDoc(parsed.currentDocs.brochureDoc);
           if (parsed.currentDocs.docType) setDocType(parsed.currentDocs.docType);
           if (parsed.currentDocs.activeMasterClassPage) setActiveMasterClassPage(parsed.currentDocs.activeMasterClassPage);
+          if (parsed.currentDocs.activeBrochurePage) setActiveBrochurePage(parsed.currentDocs.activeBrochurePage);
         }
 
         showToast(`¡Copia de seguridad restaurada con éxito! (${parsed.history?.length || 0} docs en historial)`);
@@ -454,6 +472,9 @@ export default function App() {
     } else if (docType === 'invoice') {
       docData = invoiceDoc;
       label = `Factura ${invoiceDoc.invoiceNumber || ''}`;
+    } else if (docType === 'brochure') {
+      docData = brochureDoc;
+      label = 'Bridal Brochure 2027/2028';
     } else {
       docData = masterClassDoc;
       label = 'Master Class';
@@ -483,6 +504,9 @@ export default function App() {
     } else if (item.type === 'invoice') {
       setDocType('invoice');
       setInvoiceDoc(item.data);
+    } else if (item.type === 'brochure') {
+      setDocType('brochure');
+      setBrochureDoc(item.data);
     } else {
       setDocType('masterclass');
       setMasterClassDoc(item.data);
@@ -514,6 +538,8 @@ export default function App() {
         setQuoteDoc(initialQuote);
       } else if (docType === 'invoice') {
         setInvoiceDoc(initialInvoice);
+      } else if (docType === 'brochure') {
+        setBrochureDoc(DEFAULT_BRIDAL_BROCHURE);
       } else {
         setMasterClassDoc(DEFAULT_MASTER_CLASS);
       }
@@ -525,7 +551,59 @@ export default function App() {
   const getActiveElement = () => {
     if (docType === 'quote') return quoteRef.current;
     if (docType === 'invoice') return invoiceRef.current;
+    if (docType === 'brochure') return brochureRef.current;
     return masterClassRef.current;
+  };
+
+  const handleUpdateBrochurePhotoAdjustment = (slotKey, patch) => {
+    setBrochureDoc((prev) => {
+      const currentAll = prev.photoAdjustments || {};
+      const currentSlot = currentAll[slotKey] || DEFAULT_PHOTO_ADJUSTMENTS[slotKey] || { posX: 50, posY: 50, zoom: 1 };
+      return {
+        ...prev,
+        photoAdjustments: {
+          ...currentAll,
+          [slotKey]: { ...currentSlot, ...patch },
+        },
+      };
+    });
+  };
+
+  const handleResetBrochurePhotoAdjustment = (slotKey) => {
+    setBrochureDoc((prev) => ({
+      ...prev,
+      photoAdjustments: {
+        ...(prev.photoAdjustments || {}),
+        [slotKey]: { ...(DEFAULT_PHOTO_ADJUSTMENTS[slotKey] || { posX: 50, posY: 50, zoom: 1 }) },
+      },
+    }));
+  };
+
+  // Continuous Scroll PDF Export for Bridal Brochure
+  const handleDownloadContinuousBrochurePdf = async () => {
+    setIsExporting(true);
+    showToast('Generando Bridal Brochure en PDF continuo...');
+    try {
+      const pageIds = [
+        'brochure-export-page-1',
+        'brochure-export-page-2',
+        'brochure-export-page-3',
+        'brochure-export-page-4',
+      ];
+      const elements = pageIds.map(id => document.getElementById(id)).filter(Boolean);
+      if (elements.length > 0) {
+        const name = `Eliotte-MUA-Bridal-Brochure-2027-2028-Continuo`;
+        await downloadContinuousScrollPdf(elements, name, (curr, total) => {
+          showToast(`Generando Brochure Continuo: Sección ${curr} de ${total}...`);
+        });
+        showToast('¡Bridal Brochure continuo descargado con éxito!');
+      }
+    } catch (e) {
+      console.error(e);
+      showToast('Error al generar el PDF continuo: ' + (e.message || ''));
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   // PDF Export
@@ -533,7 +611,23 @@ export default function App() {
     setIsExporting(true);
     showToast('Generando PDF en alta resolución con tipografía nativa...');
     try {
-      if (docType === 'masterclass') {
+      if (docType === 'brochure') {
+        const pageIds = [
+          'brochure-export-page-1',
+          'brochure-export-page-2',
+          'brochure-export-page-3',
+          'brochure-export-page-4',
+        ];
+        const elements = pageIds.map(id => document.getElementById(id)).filter(Boolean);
+        if (elements.length > 0) {
+          const name = `Eliotte-MUA-Bridal-Brochure-2027-2028`;
+          await downloadMultiPagePdf(elements, name, (curr, total) => {
+            showToast(`Generando Bridal Brochure: Página ${curr} de ${total}...`);
+          });
+          showToast('¡Bridal Brochure completo descargado (4 páginas)!');
+          return;
+        }
+      } else if (docType === 'masterclass') {
         const pageIds = [
           'mc-export-page-1',
           'mc-export-page-2',
@@ -608,11 +702,17 @@ export default function App() {
     setIsExporting(true);
     showToast('Generando foto para WhatsApp...');
     try {
+      // Allow React to hide any interactive editing HUD overlays before capturing
+      if (docType === 'brochure' && editBrochurePhotos) {
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      }
       let name;
       if (docType === 'quote') {
         name = `${quoteDoc.quoteNumber || 'Cotizacion'}-Eliotte-MUA-${quoteDoc.clientName || 'Cliente'}`.replace(/\s+/g, '_');
       } else if (docType === 'invoice') {
         name = `${invoiceDoc.invoiceNumber || 'Factura'}-Eliotte-MUA-${invoiceDoc.clientName || 'Cliente'}`.replace(/\s+/g, '_');
+      } else if (docType === 'brochure') {
+        name = `Eliotte-MUA-Bridal-Brochure-${activeBrochurePage}`;
       } else {
         name = `MasterClass-${activeMasterClassPage}-Eliotte-MUA-${masterClassDoc.clientName || 'Cliente'}`.replace(/\s+/g, '_');
       }
@@ -631,6 +731,7 @@ export default function App() {
     let targetDoc;
     if (docType === 'quote') targetDoc = quoteDoc;
     else if (docType === 'invoice') targetDoc = invoiceDoc;
+    else if (docType === 'brochure') targetDoc = brochureDoc;
     else targetDoc = masterClassDoc;
 
     const text = generateWhatsAppMessage(targetDoc, docType);
@@ -751,6 +852,14 @@ export default function App() {
             setMasterClassDoc={setMasterClassDoc}
             activeMasterClassPage={activeMasterClassPage}
             setActiveMasterClassPage={setActiveMasterClassPage}
+            brochureDoc={brochureDoc}
+            setBrochureDoc={setBrochureDoc}
+            activeBrochurePage={activeBrochurePage}
+            setActiveBrochurePage={setActiveBrochurePage}
+            editBrochurePhotos={editBrochurePhotos}
+            setEditBrochurePhotos={setEditBrochurePhotos}
+            onUpdateBrochurePhotoAdjustment={handleUpdateBrochurePhotoAdjustment}
+            onResetBrochurePhotoAdjustment={handleResetBrochurePhotoAdjustment}
             history={history}
             clients={clients}
             onSaveClients={handleSaveClients}
@@ -783,6 +892,21 @@ export default function App() {
                   activePage={activeMasterClassPage}
                   setActivePage={setActiveMasterClassPage}
                   onUpdateDisplayMode={(mode) => setMasterClassDoc(prev => ({ ...prev, displayMode: mode }))}
+                />
+              )}
+
+              {docType === 'brochure' && (
+                <PreviewBridalBrochure
+                  doc={brochureDoc}
+                  brochureRef={brochureRef}
+                  activePage={activeBrochurePage}
+                  setActivePage={setActiveBrochurePage}
+                  onDownloadContinuousPdf={handleDownloadContinuousBrochurePdf}
+                  isExporting={isExporting}
+                  editPhotosMode={editBrochurePhotos}
+                  setEditPhotosMode={setEditBrochurePhotos}
+                  onUpdatePhotoAdjustment={handleUpdateBrochurePhotoAdjustment}
+                  onResetPhotoAdjustment={handleResetBrochurePhotoAdjustment}
                 />
               )}
             </DocumentCanvasViewer>

@@ -48,6 +48,9 @@ export default function Navbar({
   const fileInputRef = useRef(null);
 
   const getBadge = () => {
+    if (docType === 'brochure') {
+      return { text: 'Bridal Brochure', color: 'bg-stone-800 text-white' };
+    }
     if (docType === 'masterclass') {
       return { text: 'Master Class PRO', color: 'bg-stone-800 text-white' };
     }
@@ -90,7 +93,7 @@ export default function Navbar({
                 </span>
               </div>
               <p className="text-[10px] text-stone-500 font-medium hidden sm:block">
-                Cotizaciones • Facturas • Master Class
+                Cotizaciones • Facturas • Master Class • Brochure Novias
               </p>
             </div>
           </div>
