@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   BROCHURE_PALETTES,
   BROCHURE_TITLE_FONTS,
@@ -1205,26 +1206,40 @@ export default function PreviewBridalBrochure({
           renderPage4('brochure-live-p4', !isContinuous ? 'shadow-2xl border border-stone-300' : '', false)}
       </div>
 
-      {/* Dedicated Offscreen Export Container (Always renders all 4 pages cleanly at 1:1 750x1060px without HUD overlays) */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: 'fixed',
-          left: '-10000px',
-          top: 0,
-          width: '750px',
-          pointerEvents: 'none',
-          opacity: 1,
-          zIndex: -1,
-        }}
-      >
-        <div id="brochure-export-continuous" style={{ width: '750px' }}>
-          {renderPage1('brochure-export-page-1', 'brochure-export-page', true)}
-          {renderPage2('brochure-export-page-2', 'brochure-export-page', true)}
-          {renderPage3('brochure-export-page-3', 'brochure-export-page', true)}
-          {renderPage4('brochure-export-page-4', 'brochure-export-page', true)}
-        </div>
-      </div>
+      {/* Dedicated Offscreen Export Portal rendered directly in document.body
+          Outside DocumentCanvasViewer's mobile transform:scale() AND outside display:none,
+          so iPhone/Android PDF & JPG exports always render at exact 1:1 750x1060px! */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            aria-hidden="true"
+            className="no-print"
+            style={{
+              position: 'fixed',
+              left: 0,
+              top: 0,
+              width: '750px',
+              height: '1060px',
+              pointerEvents: 'none',
+              opacity: 0.001,
+              zIndex: -9999,
+            }}
+          >
+            <div style={{ position: 'absolute', top: 0, left: 0, width: '750px', height: '1060px', opacity: 1 }}>
+              {renderPage1('brochure-export-page-1', 'brochure-export-page', true)}
+            </div>
+            <div style={{ position: 'absolute', top: 0, left: 0, width: '750px', height: '1060px', opacity: 1 }}>
+              {renderPage2('brochure-export-page-2', 'brochure-export-page', true)}
+            </div>
+            <div style={{ position: 'absolute', top: 0, left: 0, width: '750px', height: '1060px', opacity: 1 }}>
+              {renderPage3('brochure-export-page-3', 'brochure-export-page', true)}
+            </div>
+            <div style={{ position: 'absolute', top: 0, left: 0, width: '750px', height: '1060px', opacity: 1 }}>
+              {renderPage4('brochure-export-page-4', 'brochure-export-page', true)}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

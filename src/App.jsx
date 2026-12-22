@@ -772,10 +772,21 @@ export default function App() {
 
   // Image Export (JPG/PNG)
   const handleDownloadImage = async (format = 'jpg') => {
-    const el = getActiveElement();
+    let el = getActiveElement();
+    if (docType === 'brochure') {
+      const pageMap = {
+        p1: 'brochure-export-page-1',
+        p2: 'brochure-export-page-2',
+        p3: 'brochure-export-page-3',
+        p4: 'brochure-export-page-4',
+        all: 'brochure-export-page-1',
+      };
+      const portalEl = document.getElementById(pageMap[activeBrochurePage] || 'brochure-export-page-1');
+      if (portalEl) el = portalEl;
+    }
     if (!el) return;
     setIsExporting(true);
-    showToast('Generando foto para WhatsApp...');
+    showToast('Generando foto en alta resolución...');
     try {
       // Allow React to hide any interactive editing HUD overlays before capturing
       if (docType === 'brochure' && editBrochurePhotos) {
@@ -787,7 +798,7 @@ export default function App() {
       } else if (docType === 'invoice') {
         name = `${invoiceDoc.invoiceNumber || 'Factura'}-Eliotte-MUA-${invoiceDoc.clientName || 'Cliente'}`.replace(/\s+/g, '_');
       } else if (docType === 'brochure') {
-        name = `Eliotte-MUA-Bridal-Brochure-${activeBrochurePage}`;
+        name = `Eliotte-MUA-Bridal-Brochure-${activeBrochurePage === 'all' ? 'p1' : activeBrochurePage}`;
       } else {
         name = `MasterClass-${activeMasterClassPage}-Eliotte-MUA-${masterClassDoc.clientName || 'Cliente'}`.replace(/\s+/g, '_');
       }
@@ -833,7 +844,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-stone-100 flex flex-col font-sans pb-24 lg:pb-0">
+    <div className="relative z-10 min-h-screen bg-stone-100 flex flex-col font-sans pb-24 lg:pb-0">
       {/* Top Navbar */}
       <div className="no-print sticky top-0 z-40">
         <Navbar
